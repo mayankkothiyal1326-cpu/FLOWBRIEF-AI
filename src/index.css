@@ -1,0 +1,198 @@
+@import "tailwindcss";
+
+@theme {
+  --color-bg-main: #080b16;
+  --color-bg-secondary: #0d1222;
+  --color-bg-card: #111827;
+  --color-bg-elevated: #172033;
+  --color-accent-purple: #8b5cf6;
+  --color-accent-blue: #3b82f6;
+  --color-text-primary: #ffffff;
+  --color-text-secondary: #a1a1aa;
+  --color-border-subtle: #273149;
+  --color-status-success: #22c55e;
+  --color-status-warning: #f59e0b;
+  --color-status-error: #ef4444;
+
+  --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: #080b16;
+    color: #ffffff;
+    font-family: var(--font-sans);
+    overflow-x: hidden;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  button,
+  a,
+  input,
+  textarea,
+  select {
+    outline: none;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  textarea:focus-visible,
+  select:focus-visible {
+    outline: 2px solid #8b5cf6;
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Lightweight compositor-only Midnight Intelligence motion */
+@keyframes ambient-drift-a {
+  0%,
+  100% {
+    transform: translate3d(-4%, -2%, 0) scale(1);
+    opacity: 0.52;
+  }
+  50% {
+    transform: translate3d(4%, 3%, 0) scale(1.08);
+    opacity: 0.72;
+  }
+}
+
+@keyframes ambient-drift-b {
+  0%,
+  100% {
+    transform: translate3d(3%, 2%, 0) scale(1);
+    opacity: 0.36;
+  }
+  50% {
+    transform: translate3d(-5%, -3%, 0) scale(1.06);
+    opacity: 0.54;
+  }
+}
+
+@keyframes particle-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0.16;
+  }
+  50% {
+    transform: translate3d(0, -14px, 0);
+    opacity: 0.42;
+  }
+}
+
+@keyframes orb-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.88;
+  }
+  50% {
+    transform: scale(1.06);
+    opacity: 1;
+  }
+}
+
+@keyframes orb-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes view-enter {
+  from {
+    opacity: 0.92;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.animate-ambient-a {
+  animation: ambient-drift-a 18s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.animate-ambient-b {
+  animation: ambient-drift-b 22s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.animate-particle {
+  animation: particle-float 9s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.animate-orb-breathe {
+  animation: orb-breathe 5.5s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.animate-orb-spin {
+  animation: orb-spin 18s linear infinite;
+  will-change: transform;
+}
+
+.animate-orb-spin-reverse {
+  animation: orb-spin 26s linear infinite reverse;
+  will-change: transform;
+}
+
+.animate-view-enter {
+  animation: view-enter 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Subtle custom dark scrollbar */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #273149;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #364361;
+}
+
+/* Print styles fallback */
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+}

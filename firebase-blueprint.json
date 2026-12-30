@@ -1,0 +1,246 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile stored privately under users/{userId}.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 254
+        },
+        "phoneNumber": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "providers": {
+          "type": "array",
+          "description": "Linked Firebase Auth provider IDs (max 10)."
+        },
+        "createdAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "updatedAt": {
+          "type": "string",
+          "maxLength": 64
+        }
+      },
+      "required": ["uid", "displayName", "createdAt", "updatedAt"]
+    },
+    "ProjectRecord": {
+      "title": "ProjectRecord",
+      "description": "Project metadata record owned by a single authenticated user.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "Initial Analysis",
+            "Clarification Pending",
+            "Requirements Updated",
+            "Final Brief Ready"
+          ]
+        },
+        "briefId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "updatedAt": {
+          "type": "string",
+          "maxLength": 64
+        }
+      },
+      "required": ["id", "ownerId", "title", "status", "briefId", "createdAt", "updatedAt"]
+    },
+    "BriefDocument": {
+      "title": "BriefDocument",
+      "description": "Structured project requirements brief including requirements, decisions, questions, answers, deliverables checklist, insights, and change summaries.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "projectId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "Initial Analysis",
+            "Clarification Pending",
+            "Requirements Updated",
+            "Final Brief Ready"
+          ]
+        },
+        "workflowStep": {
+          "type": "string",
+          "enum": ["analyse", "clarify", "update", "final"]
+        },
+        "originalRequest": {
+          "type": "string",
+          "maxLength": 20000
+        },
+        "confirmedRequirements": { "type": "array" },
+        "unclearRequirements": { "type": "array" },
+        "decisionsStillNeeded": { "type": "array" },
+        "deliverablesChecklist": { "type": "array" },
+        "questionsToAskClient": { "type": "array" },
+        "changeSummaries": { "type": "array" },
+        "insights": { "type": "object" },
+        "finalBriefNotes": {
+          "type": "string",
+          "maxLength": 20000
+        },
+        "isDemoGenerated": { "type": "boolean" },
+        "createdAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "updatedAt": {
+          "type": "string",
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "projectId",
+        "title",
+        "status",
+        "workflowStep",
+        "originalRequest",
+        "confirmedRequirements",
+        "unclearRequirements",
+        "decisionsStillNeeded",
+        "deliverablesChecklist",
+        "questionsToAskClient",
+        "changeSummaries",
+        "insights",
+        "finalBriefNotes",
+        "isDemoGenerated",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChatDocument": {
+      "title": "ChatDocument",
+      "description": "Private chat/history record associated with a project brief.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "projectId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "briefId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "messages": { "type": "array" },
+        "createdAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "updatedAt": {
+          "type": "string",
+          "maxLength": 64
+        }
+      },
+      "required": ["id", "ownerId", "projectId", "briefId", "title", "messages", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private authenticated user profile document (strict owner-only read/write)."
+    },
+    "/users/{userId}/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/ProjectRecord" },
+      "description": "Private per-user project metadata records."
+    },
+    "/users/{userId}/briefs/{briefId}": {
+      "schema": { "$ref": "#/entities/BriefDocument" },
+      "description": "Private per-user structured project brief documents."
+    },
+    "/users/{userId}/chats/{chatId}": {
+      "schema": { "$ref": "#/entities/ChatDocument" },
+      "description": "Private per-user conversation history records."
+    }
+  }
+}

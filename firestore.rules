@@ -1,0 +1,326 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // -------------------------------------------------------------------------
+    // Core Identity & Validation Primitives
+    // -------------------------------------------------------------------------
+    function isSignedIn() {
+      return request.auth != null && request.auth.uid is string && request.auth.uid.size() > 0;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function isValidIsoString(val) {
+      return val is string && val.size() >= 10 && val.size() <= 64;
+    }
+
+    function isValidStatus(val) {
+      return val in [
+        'Initial Analysis',
+        'Clarification Pending',
+        'Requirements Updated',
+        'Final Brief Ready'
+      ];
+    }
+
+    function isValidWorkflowStep(val) {
+      return val in ['analyse', 'clarify', 'update', 'final'];
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isOptionalBoundedString(data, field, maxLen) {
+      return !(field in data) || data[field] == null || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isOptionalTimestamp(data, field) {
+      return !(field in data) || data[field] is timestamp;
+    }
+
+    function isValidStringList(data, field, maxItems) {
+      return !(field in data) || (
+        data[field] is list &&
+        data[field].size() <= maxItems &&
+        (data[field].size() == 0 || data[field][0] is string)
+      );
+    }
+
+    function isValidMapList(data, field, maxItems) {
+      return data[field] is list &&
+        data[field].size() <= maxItems &&
+        (data[field].size() == 0 || data[field][0] is map);
+    }
+
+    // -------------------------------------------------------------------------
+    // Entity Validation Blueprints (called on both create and update)
+    // -------------------------------------------------------------------------
+    function isValidUserProfile(data, userId) {
+      return data.uid == userId &&
+        data.uid == request.auth.uid &&
+        isBoundedString(data.displayName, 1, 120) &&
+        isOptionalBoundedString(data, 'email', 254) &&
+        isOptionalBoundedString(data, 'phoneNumber', 24) &&
+        isOptionalBoundedString(data, 'photoURL', 1000) &&
+        isValidStringList(data, 'providers', 10) &&
+        isValidIsoString(data.createdAt) &&
+        isValidIsoString(data.updatedAt) &&
+        isOptionalTimestamp(data, 'serverCreatedAt') &&
+        isOptionalTimestamp(data, 'serverUpdatedAt') &&
+        (!( 'migratedFromLegacy' in data ) || data.migratedFromLegacy is bool);
+    }
+
+    function isValidProject(data, userId, projectId) {
+      return data.id == projectId &&
+        data.ownerId == userId &&
+        data.ownerId == request.auth.uid &&
+        isValidId(data.briefId) &&
+        isBoundedString(data.title, 1, 200) &&
+        isValidStatus(data.status) &&
+        isValidIsoString(data.createdAt) &&
+        isValidIsoString(data.updatedAt) &&
+        isOptionalTimestamp(data, 'serverCreatedAt') &&
+        isOptionalTimestamp(data, 'serverUpdatedAt');
+    }
+
+    function isValidBrief(data, userId, briefId) {
+      return data.id == briefId &&
+        data.ownerId == userId &&
+        data.ownerId == request.auth.uid &&
+        isValidId(data.projectId) &&
+        isBoundedString(data.title, 1, 200) &&
+        isValidStatus(data.status) &&
+        isValidWorkflowStep(data.workflowStep) &&
+        isBoundedString(data.originalRequest, 0, 20000) &&
+        isValidMapList(data, 'confirmedRequirements', 100) &&
+        isValidMapList(data, 'unclearRequirements', 100) &&
+        isValidMapList(data, 'decisionsStillNeeded', 100) &&
+        isValidMapList(data, 'deliverablesChecklist', 100) &&
+        isValidMapList(data, 'questionsToAskClient', 100) &&
+        isValidMapList(data, 'changeSummaries', 150) &&
+        data.insights is map &&
+        isBoundedString(data.finalBriefNotes, 0, 20000) &&
+        data.isDemoGenerated is bool &&
+        isValidIsoString(data.createdAt) &&
+        isValidIsoString(data.updatedAt) &&
+        isOptionalTimestamp(data, 'serverCreatedAt') &&
+        isOptionalTimestamp(data, 'serverUpdatedAt');
+    }
+
+    function isValidChat(data, userId, chatId) {
+      return data.id == chatId &&
+        data.ownerId == userId &&
+        data.ownerId == request.auth.uid &&
+        isValidId(data.projectId) &&
+        isValidId(data.briefId) &&
+        isBoundedString(data.title, 1, 200) &&
+        isValidMapList(data, 'messages', 250) &&
+        isValidIsoString(data.createdAt) &&
+        isValidIsoString(data.updatedAt) &&
+        isOptionalTimestamp(data, 'serverCreatedAt') &&
+        isOptionalTimestamp(data, 'serverUpdatedAt');
+    }
+
+    // -------------------------------------------------------------------------
+    // User-Isolated Data Collections
+    // -------------------------------------------------------------------------
+    match /users/{userId} {
+      // PII Protection: Strict owner-only read and write (no cross-user listing)
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        request.resource.data.keys().hasAll(['uid', 'displayName', 'createdAt', 'updatedAt']) &&
+        request.resource.data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'email',
+          'phoneNumber',
+          'photoURL',
+          'providers',
+          'createdAt',
+          'updatedAt',
+          'serverCreatedAt',
+          'serverUpdatedAt',
+          'migratedFromLegacy'
+        ]) &&
+        isValidUserProfile(request.resource.data, userId);
+
+      allow update: if isOwner(userId) &&
+        isValidId(userId) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'displayName',
+          'email',
+          'phoneNumber',
+          'photoURL',
+          'providers',
+          'updatedAt',
+          'serverUpdatedAt',
+          'migratedFromLegacy'
+        ]) &&
+        request.resource.data.uid == resource.data.uid &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        isValidUserProfile(request.resource.data, userId);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // -----------------------------------------------------------------------
+      // users/{userId}/projects/{projectId}
+      // -----------------------------------------------------------------------
+      match /projects/{projectId} {
+        allow get: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(projectId) &&
+          resource.data.ownerId == request.auth.uid;
+
+        allow list: if isOwner(userId) &&
+          resource.data.ownerId == request.auth.uid;
+
+        allow create: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(projectId) &&
+          request.resource.data.keys().hasAll([
+            'id', 'ownerId', 'title', 'status', 'briefId', 'createdAt', 'updatedAt'
+          ]) &&
+          request.resource.data.keys().hasOnly([
+            'id', 'ownerId', 'title', 'status', 'briefId',
+            'createdAt', 'updatedAt', 'serverCreatedAt', 'serverUpdatedAt'
+          ]) &&
+          isValidProject(request.resource.data, userId, projectId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(projectId) &&
+          resource.data.ownerId == request.auth.uid &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'title', 'status', 'updatedAt', 'serverUpdatedAt'
+          ]) &&
+          request.resource.data.id == resource.data.id &&
+          request.resource.data.ownerId == resource.data.ownerId &&
+          request.resource.data.briefId == resource.data.briefId &&
+          request.resource.data.createdAt == resource.data.createdAt &&
+          isValidProject(request.resource.data, userId, projectId);
+
+        allow delete: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(projectId) &&
+          resource.data.ownerId == request.auth.uid;
+      }
+
+      // -----------------------------------------------------------------------
+      // users/{userId}/briefs/{briefId}
+      // -----------------------------------------------------------------------
+      match /briefs/{briefId} {
+        allow get: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(briefId) &&
+          resource.data.ownerId == request.auth.uid;
+
+        allow list: if isOwner(userId) &&
+          resource.data.ownerId == request.auth.uid;
+
+        allow create: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(briefId) &&
+          request.resource.data.keys().hasAll([
+            'id', 'ownerId', 'projectId', 'title', 'status', 'workflowStep',
+            'originalRequest', 'confirmedRequirements', 'unclearRequirements',
+            'decisionsStillNeeded', 'deliverablesChecklist', 'questionsToAskClient',
+            'changeSummaries', 'insights', 'finalBriefNotes', 'isDemoGenerated',
+            'createdAt', 'updatedAt'
+          ]) &&
+          request.resource.data.keys().hasOnly([
+            'id', 'ownerId', 'projectId', 'title', 'status', 'workflowStep',
+            'originalRequest', 'confirmedRequirements', 'unclearRequirements',
+            'decisionsStillNeeded', 'deliverablesChecklist', 'questionsToAskClient',
+            'changeSummaries', 'insights', 'finalBriefNotes', 'isDemoGenerated',
+            'createdAt', 'updatedAt', 'serverCreatedAt', 'serverUpdatedAt'
+          ]) &&
+          isValidBrief(request.resource.data, userId, briefId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(briefId) &&
+          resource.data.ownerId == request.auth.uid &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'title', 'status', 'workflowStep',
+            'confirmedRequirements', 'unclearRequirements',
+            'decisionsStillNeeded', 'deliverablesChecklist', 'questionsToAskClient',
+            'changeSummaries', 'insights', 'finalBriefNotes',
+            'updatedAt', 'serverUpdatedAt'
+          ]) &&
+          request.resource.data.id == resource.data.id &&
+          request.resource.data.ownerId == resource.data.ownerId &&
+          request.resource.data.projectId == resource.data.projectId &&
+          request.resource.data.originalRequest == resource.data.originalRequest &&
+          request.resource.data.createdAt == resource.data.createdAt &&
+          isValidBrief(request.resource.data, userId, briefId);
+
+        allow delete: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(briefId) &&
+          resource.data.ownerId == request.auth.uid;
+      }
+
+      // -----------------------------------------------------------------------
+      // users/{userId}/chats/{chatId}
+      // -----------------------------------------------------------------------
+      match /chats/{chatId} {
+        allow get: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(chatId) &&
+          resource.data.ownerId == request.auth.uid;
+
+        allow list: if isOwner(userId) &&
+          resource.data.ownerId == request.auth.uid;
+
+        allow create: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(chatId) &&
+          request.resource.data.keys().hasAll([
+            'id', 'ownerId', 'projectId', 'briefId', 'title', 'messages',
+            'createdAt', 'updatedAt'
+          ]) &&
+          request.resource.data.keys().hasOnly([
+            'id', 'ownerId', 'projectId', 'briefId', 'title', 'messages',
+            'createdAt', 'updatedAt', 'serverCreatedAt', 'serverUpdatedAt'
+          ]) &&
+          isValidChat(request.resource.data, userId, chatId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(chatId) &&
+          resource.data.ownerId == request.auth.uid &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'title', 'messages', 'updatedAt', 'serverUpdatedAt'
+          ]) &&
+          request.resource.data.id == resource.data.id &&
+          request.resource.data.ownerId == resource.data.ownerId &&
+          request.resource.data.projectId == resource.data.projectId &&
+          request.resource.data.briefId == resource.data.briefId &&
+          request.resource.data.createdAt == resource.data.createdAt &&
+          isValidChat(request.resource.data, userId, chatId);
+
+        allow delete: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(chatId) &&
+          resource.data.ownerId == request.auth.uid;
+      }
+    }
+
+    // Default deny everything else
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
