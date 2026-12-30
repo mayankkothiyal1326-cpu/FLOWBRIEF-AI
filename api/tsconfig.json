@@ -1,0 +1,17 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "isolatedModules": true,
+    "moduleDetection": "force",
+    "skipLibCheck": true,
+    "noEmit": true,
+    "typeRoots": ["../node_modules/@types"],
+    "types": ["node"],
+    "lib": ["ES2022"]
+  },
+  "include": ["./**/*.ts", "../server/**/*.ts"],
+  "exclude": ["../node_modules", "../dist", "../server/**/*.test.ts"]
+}
