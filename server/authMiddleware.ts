@@ -149,21 +149,28 @@ function extractBearerToken(headerValue: string | undefined): string | null {
   return token;
 }
 
+export class AuthVerificationError extends Error {
+  readonly statusCode: number;
+  constructor(statusCode: number, message: string) {
+    super(message);
+    this.name = 'AuthVerificationError';
+    this.statusCode = statusCode;
+  }
+}
+
 /**
- * Express middleware enforcing Firebase Authentication on protected API routes.
- * Verifies the Firebase ID token from `Authorization: Bearer <idToken>`.
+ * Shared Firebase ID-token verification used by both the Express dev server
+ * (`server.ts`) and Vercel serverless functions (`api/brief/*.ts`).
  */
-export async function requireFirebaseAuth(
-  req: AuthenticatedRequest,
-  res: Response,
-  next: NextFunction
-): Promise<void> {
-  const token = extractBearerToken(req.headers.authorization);
+export async function verifyFirebaseBearerToken(
+  authorizationHeader: string | undefined
+): Promise<AuthenticatedUser> {
+  const token = extractBearerToken(authorizationHeader);
   if (!token) {
-    res.status(401).json({
-      error: 'Authentication required. Please sign in to use Gemini AI features.',
-    });
-    return;
+    throw new AuthVerificationError(
+      401,
+      'Authentication required. Please sign in to use Gemini AI features.'
+    );
   }
 
   let app: FirebaseAdminApp;
@@ -173,11 +180,14 @@ export async function requireFirebaseAuth(
     app = initialized.app;
     mode = initialized.mode;
   } catch (err) {
-    console.error('Firebase Admin configuration error:', err instanceof Error ? err.message : String(err));
-    res.status(503).json({
-      error: 'Server authentication is not properly configured. Contact the administrator.',
-    });
-    return;
+    console.error(
+      'Firebase Admin configuration error:',
+      err instanceof Error ? err.message : String(err)
+    );
+    throw new AuthVerificationError(
+      503,
+      'Server authentication is not properly configured. Contact the administrator.'
+    );
   }
 
   const shouldCheckRevoked =
@@ -188,34 +198,59 @@ export async function requireFirebaseAuth(
   try {
     const decoded = await getAuth(app).verifyIdToken(token, shouldCheckRevoked);
     if (!decoded?.uid) {
-      res.status(401).json({
-        error: 'Invalid authentication token. Please sign in again.',
-      });
-      return;
+      throw new AuthVerificationError(
+        401,
+        'Invalid authentication token. Please sign in again.'
+      );
     }
 
-    req.authUser = {
+    return {
       uid: decoded.uid,
       email: typeof decoded.email === 'string' ? decoded.email : undefined,
       emailVerified: Boolean(decoded.email_verified),
     };
-    next();
   } catch (err) {
+    if (err instanceof AuthVerificationError) throw err;
+
     const code =
       typeof err === 'object' && err !== null && 'code' in err
         ? String((err as { code?: unknown }).code ?? '')
         : '';
 
     if (code === 'auth/id-token-expired') {
-      res.status(401).json({
-        error: 'Your session token expired. Please try again to refresh your sign-in.',
-      });
-      return;
+      throw new AuthVerificationError(
+        401,
+        'Your session token expired. Please try again to refresh your sign-in.'
+      );
     }
     if (code === 'auth/id-token-revoked') {
-      res.status(401).json({
-        error: 'Your session was revoked. Please sign in again.',
-      });
+      throw new AuthVerificationError(
+        401,
+        'Your session was revoked. Please sign in again.'
+      );
+    }
+    throw new AuthVerificationError(
+      401,
+      'Invalid or expired authentication token. Please sign in again.'
+    );
+  }
+}
+
+/**
+ * Express middleware enforcing Firebase Authentication on protected API routes.
+ * Verifies the Firebase ID token from `Authorization: Bearer <idToken>`.
+ */
+export async function requireFirebaseAuth(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    req.authUser = await verifyFirebaseBearerToken(req.headers.authorization);
+    next();
+  } catch (err) {
+    if (err instanceof AuthVerificationError) {
+      res.status(err.statusCode).json({ error: err.message });
       return;
     }
     res.status(401).json({
