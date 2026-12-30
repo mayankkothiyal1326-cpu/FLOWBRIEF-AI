@@ -1,6 +1,8 @@
-import { validateClarifyPayload } from '../../server/briefValidation.ts';
-import { updateBriefWithAnswersWithGemini } from '../../server/geminiService.ts';
-import { createAuthenticatedPostHandler } from '../_utils.ts';
+import {
+  createAuthenticatedPostHandler,
+  updateBriefWithAnswersWithGemini,
+  validateClarifyPayload,
+} from '../_server.js';
 
 export default createAuthenticatedPostHandler(async ({ body }) => {
   const { brief, updatedQuestions } = validateClarifyPayload(body);

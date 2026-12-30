@@ -1,11 +1,11 @@
-import { getFirebaseAdminStatus } from '../server/authMiddleware.ts';
-import { isGeminiConfigured } from '../server/geminiService.ts';
 import {
   applySecurityHeaders,
+  getFirebaseAdminStatus,
+  isGeminiConfigured,
   sendJson,
   type ServerlessRequest,
   type ServerlessResponse,
-} from './_utils.ts';
+} from './_server.js';
 
 export default function handler(
   req: ServerlessRequest,

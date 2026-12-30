@@ -1,6 +1,8 @@
-import { validateFinalizePayload } from '../../server/briefValidation.ts';
-import { generateFinalBriefWithGemini } from '../../server/geminiService.ts';
-import { createAuthenticatedPostHandler } from '../_utils.ts';
+import {
+  createAuthenticatedPostHandler,
+  generateFinalBriefWithGemini,
+  validateFinalizePayload,
+} from '../_server.js';
 
 export default createAuthenticatedPostHandler(async ({ body }) => {
   const { brief } = validateFinalizePayload(body);

@@ -1,6 +1,8 @@
-import { validateAnalysePayload } from '../../server/briefValidation.ts';
-import { analyseRequestWithGemini } from '../../server/geminiService.ts';
-import { createAuthenticatedPostHandler } from '../_utils.ts';
+import {
+  analyseRequestWithGemini,
+  createAuthenticatedPostHandler,
+  validateAnalysePayload,
+} from '../_server.js';
 
 export default createAuthenticatedPostHandler(async ({ body }) => {
   const { input, projectId } = validateAnalysePayload(body);
